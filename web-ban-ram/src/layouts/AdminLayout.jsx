@@ -1,14 +1,15 @@
 import { Link, Navigate, useLocation, useNavigate } from "react-router-dom";
 import {
-  LayoutDashboard, ShoppingCart, Package, TruckIcon, Tag,
+  LayoutDashboard, ShoppingCart, Package, TruckIcon, Tag, MessageSquare,
   Menu, X, Store, List, ClipboardCheck, BarChart3, RotateCcw, LogOut, Wallet, ShieldCheck, ShieldAlert
 } from "lucide-react";
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { useAuth } from "../context/AuthContext";
 import BrandLogo from "../components/BrandLogo";
+import { getChatConversations } from "../utils/chatSync";
 
 const NAV_ITEMS = [
-  { to: "/admin/tong-quan",       icon: LayoutDashboard, label: "Tổng quan",            permKey: "overview" },
+  { to: "/admin/tong-quan",       icon: LayoutDashboard, label: "Tổng quan",            permKey: "overview", adminOnly: true },
   { to: "/admin/nhap-hang",       icon: TruckIcon,      label: "Nhập hàng",            permKey: "purchase" },
   { to: "/admin/san-pham",        icon: List,           label: "Danh sách sản phẩm",   permKey: "products" },
   { to: "/admin/kho",             icon: Package,        label: "Quản lý kho",          permKey: "inventory", exact: true },
@@ -18,6 +19,7 @@ const NAV_ITEMS = [
   { to: "/admin/tra-hang",        icon: RotateCcw,      label: "Khách trả hàng",       permKey: "returns" },
   { to: "/admin/cong-no",         icon: Wallet,         label: "Theo dõi công nợ",     permKey: "debt" },
   { to: "/admin/khuyen-mai",      icon: Tag,            label: "Khuyến mãi & Xả hàng", permKey: "promotions" },
+  { to: "/admin/cham-soc-khach-hang", icon: MessageSquare, label: "Live Chat",           permKey: "live_chat" },
   { to: "/admin/phan-quyen",      icon: ShieldCheck,    label: "Phân quyền",           permKey: "permissions", adminOnly: true },
 ];
 
@@ -28,6 +30,23 @@ export default function AdminLayout({ children }) {
   const [sidebarOpen, setSidebarOpen] = useState(true);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [navKey, setNavKey] = useState(0);
+  const [waitingChatCount, setWaitingChatCount] = useState(() =>
+    getChatConversations().filter((c) => c.status === "waiting" || c.unreadByStaff > 0).length
+  );
+
+  useEffect(() => {
+    const syncChats = () => {
+      setWaitingChatCount(
+        getChatConversations().filter((c) => c.status === "waiting" || c.unreadByStaff > 0).length
+      );
+    };
+    window.addEventListener("chat_updated", syncChats);
+    window.addEventListener("storage", syncChats);
+    return () => {
+      window.removeEventListener("chat_updated", syncChats);
+      window.removeEventListener("storage", syncChats);
+    };
+  }, []);
 
   // Chưa đăng nhập hoặc tài khoản khách hàng: không hiển thị trang quản trị, chuyển về trang cửa hàng
   if (!user || !canAccessAdmin) {
@@ -72,6 +91,12 @@ export default function AdminLayout({ children }) {
   };
 
   const showFullNav = sidebarOpen || mobileMenuOpen;
+  const defaultHomePath = isAdmin ? "/admin/tong-quan" : (visibleNavItems[0]?.to || "/admin/cua-hang");
+
+  // Nhân viên không được truy cập /admin/tong-quan -> tự chuyển về trang nghiệp vụ đầu tiên
+  if (isStaff && (location.pathname === "/admin/tong-quan" || location.pathname === "/admin/tong-quan/")) {
+    return <Navigate to={defaultHomePath} replace />;
+  }
 
   return (
     <div className="flex flex-col md:flex-row min-h-screen bg-gray-100 font-sans">
@@ -87,8 +112,8 @@ export default function AdminLayout({ children }) {
             <Menu className="w-5 h-5" />
           </button>
           <Link
-            to="/admin/tong-quan"
-            onClick={(e) => handleNavClick(e, "/admin/tong-quan", false)}
+            to={defaultHomePath}
+            onClick={(e) => handleNavClick(e, defaultHomePath, false)}
           >
             <BrandLogo subtitle={isStaff ? "Nhân viên" : "Quản trị"} showText={true} size="sm" />
           </Link>
@@ -119,10 +144,10 @@ export default function AdminLayout({ children }) {
         {/* Logo */}
         <div className="flex items-center gap-2 px-3 py-3.5 border-b border-slate-800">
           <Link
-            to="/admin/tong-quan"
-            onClick={(e) => handleNavClick(e, "/admin/tong-quan", false)}
+            to={defaultHomePath}
+            onClick={(e) => handleNavClick(e, defaultHomePath, false)}
             className="hover:opacity-90 transition"
-            title="Về trang Tổng quan"
+            title={isAdmin ? "Về trang Tổng quan" : "Về trang quản trị"}
           >
             <BrandLogo subtitle={isStaff ? "Nhân viên" : "Quản trị"} showText={showFullNav} size="sm" />
           </Link>
@@ -161,7 +186,12 @@ export default function AdminLayout({ children }) {
                 }`}
               >
                 <Icon className="w-4 h-4 shrink-0" />
-                {showFullNav && <span>{label}</span>}
+                {showFullNav && <span className="flex-1 truncate">{label}</span>}
+                {showFullNav && to === "/admin/cham-soc-khach-hang" && waitingChatCount > 0 && (
+                  <span className="px-1.5 py-0.5 rounded-full text-[10px] font-bold bg-amber-500 text-white">
+                    {waitingChatCount}
+                  </span>
+                )}
               </Link>
             );
           })}

@@ -2,6 +2,7 @@ import { Link, useNavigate, useLocation } from "react-router-dom";
 import { ShoppingCart, Cpu, Search, LogOut, Settings, ChevronDown, User, Package, X, Gift, CheckCircle2, AlertCircle, Lock, Eye, EyeOff, Mail, KeyRound } from "lucide-react";
 import { useState, useRef, useEffect } from "react";
 import { useAuth } from "../context/AuthContext";
+import { getDefaultAdminPath } from "../utils/accountsSync";
 import LoginModal from "./LoginModal";
 import BrandLogo from "./BrandLogo";
 import { getCustomerProfile, saveCustomerProfile, getCustomerPoints } from "../utils/customerSync";
@@ -272,7 +273,7 @@ export default function Header({ cartCount = 0, searchQuery = "", onSearchChange
                       {/* Admin / Staff link */}
                       {canAccessAdmin && (
                         <Link
-                          to="/admin/tong-quan"
+                          to={getDefaultAdminPath(user)}
                           onClick={() => setShowUserMenu(false)}
                           className="flex items-center gap-2 px-4 py-2.5 text-sm text-blue-600 hover:bg-blue-50 transition cursor-pointer border-b border-gray-100"
                         >
@@ -394,7 +395,7 @@ export default function Header({ cartCount = 0, searchQuery = "", onSearchChange
             setLoginHint("");
             setAuthNotice("");
             if (loggedUser.role === "admin" || loggedUser.role === "staff") {
-              navigate("/admin/tong-quan");
+              navigate(getDefaultAdminPath(loggedUser));
             } else {
               navigate("/");
             }

@@ -6,6 +6,7 @@ import {
 } from "lucide-react";
 import { initialProducts, PRODUCT_TYPES, PRODUCT_CATEGORIES, PRODUCT_BRANDS } from "../../data/productsData";
 import { formatPrice } from "../../utils/formatCurrency";
+import { useAuth } from "../../context/AuthContext";
 import { getStoredInventory, deriveRamVariantName } from "../../utils/inventorySync";
 import * as XLSX from "xlsx";
 
@@ -91,6 +92,7 @@ function flattenToVariants(products) {
 }
 
 export default function StockReportPage({ onChangeTab, activeTab }) {
+  const { isAdmin } = useAuth();
   const [products, setProducts] = useState(getStoredInventory);
 
   useEffect(() => {
@@ -183,9 +185,13 @@ export default function StockReportPage({ onChangeTab, activeTab }) {
         "Danh mục": p.category,
         "Tồn kho": p.stockQty,
         "Tình trạng": st.label,
-        "Giá vốn (VNĐ)": p.costPrice || 0,
-        "Giá trị tồn kho (VNĐ)": (p.stockQty || 0) * (p.costPrice || 0),
-        "Tỷ trọng (%)": getPct(p),
+        ...(isAdmin
+          ? {
+              "Giá vốn (VNĐ)": p.costPrice || 0,
+              "Giá trị tồn kho (VNĐ)": (p.stockQty || 0) * (p.costPrice || 0),
+              "Tỷ trọng (%)": getPct(p),
+            }
+          : {}),
       };
     });
     const ws = XLSX.utils.json_to_sheet(rows);
@@ -328,7 +334,7 @@ export default function StockReportPage({ onChangeTab, activeTab }) {
         </div>
 
         {/* Summary cards */}
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+        <div className={`grid grid-cols-1 ${isAdmin ? "sm:grid-cols-3" : "sm:grid-cols-2"} gap-4`}>
           <div className="bg-white rounded-xl border border-gray-200 shadow-sm p-4">
             <div className="text-xs text-gray-400 mb-1">Tổng phiên bản RAM</div>
             <div className="text-2xl font-bold text-gray-800">{totalItems}</div>
@@ -339,11 +345,13 @@ export default function StockReportPage({ onChangeTab, activeTab }) {
             <div className="text-2xl font-bold text-gray-800">{totalStock.toLocaleString("vi-VN")}</div>
             <div className="text-xs text-gray-400 mt-0.5">thanh RAM trong kho</div>
           </div>
-          <div className="bg-white rounded-xl border border-gray-200 shadow-sm p-4">
-            <div className="text-xs text-gray-400 mb-1">Giá trị tồn kho</div>
-            <div className="text-2xl font-bold text-blue-600">{formatPrice(totalValue)}</div>
-            <div className="text-xs text-gray-400 mt-0.5">theo giá vốn</div>
-          </div>
+          {isAdmin && (
+            <div className="bg-white rounded-xl border border-gray-200 shadow-sm p-4">
+              <div className="text-xs text-gray-400 mb-1">Giá trị tồn kho</div>
+              <div className="text-2xl font-bold text-blue-600">{formatPrice(totalValue)}</div>
+              <div className="text-xs text-gray-400 mt-0.5">theo giá vốn</div>
+            </div>
+          )}
         </div>
 
         {/* Table */}
@@ -375,23 +383,27 @@ export default function StockReportPage({ onChangeTab, activeTab }) {
                       Tình trạng <SortIcon field="status" />
                     </div>
                   </th>
-                  <th className="text-right text-xs text-gray-500 font-semibold px-5 py-3">
-                    <div className="flex items-center justify-end cursor-pointer select-none" onClick={() => handleSort("costValue")}>
-                      Giá trị tồn kho <SortIcon field="costValue" />
-                    </div>
-                  </th>
-                  <th className="text-right text-xs text-gray-500 font-semibold px-5 py-3">
-                    <div className="flex items-center justify-end cursor-pointer select-none" onClick={() => handleSort("costPrice")}>
-                      Giá vốn <SortIcon field="costPrice" />
-                    </div>
-                  </th>
-                  <th className="text-center text-xs text-gray-500 font-semibold px-5 py-3">Tỷ trọng (%)</th>
+                  {isAdmin && (
+                    <>
+                      <th className="text-right text-xs text-gray-500 font-semibold px-5 py-3">
+                        <div className="flex items-center justify-end cursor-pointer select-none" onClick={() => handleSort("costValue")}>
+                          Giá trị tồn kho <SortIcon field="costValue" />
+                        </div>
+                      </th>
+                      <th className="text-right text-xs text-gray-500 font-semibold px-5 py-3">
+                        <div className="flex items-center justify-end cursor-pointer select-none" onClick={() => handleSort("costPrice")}>
+                          Giá vốn <SortIcon field="costPrice" />
+                        </div>
+                      </th>
+                      <th className="text-center text-xs text-gray-500 font-semibold px-5 py-3">Tỷ trọng (%)</th>
+                    </>
+                  )}
                 </tr>
               </thead>
               <tbody className="divide-y divide-gray-50">
                 {filtered.length === 0 ? (
                   <tr>
-                    <td colSpan={8} className="text-center py-16 text-gray-400">
+                    <td colSpan={isAdmin ? 8 : 5} className="text-center py-16 text-gray-400">
                       <BarChart3 className="w-10 h-10 mx-auto mb-2 text-gray-200" />
                       <div className="text-sm">Không có dữ liệu tồn kho</div>
                     </td>
@@ -437,24 +449,28 @@ export default function StockReportPage({ onChangeTab, activeTab }) {
                           {status.label}
                         </span>
                       </td>
-                      <td className="px-5 py-3 text-right text-sm font-semibold text-gray-700">
-                        {formatPrice(stockValue)}
-                      </td>
-                      <td className="px-5 py-3 text-right text-sm text-gray-600">
-                        {formatPrice(p.costPrice)}
-                      </td>
-                      <td className="px-5 py-3">
-                        {/* Progress bar tỷ trọng */}
-                        <div className="flex items-center gap-2">
-                          <div className="flex-1 bg-gray-100 rounded-full h-1.5">
-                            <div
-                              className="bg-blue-500 h-1.5 rounded-full transition-all"
-                              style={{ width: `${Math.min(pct, 100)}%` }}
-                            />
-                          </div>
-                          <span className="text-xs text-gray-500 w-10 text-right">{pct}%</span>
-                        </div>
-                      </td>
+                      {isAdmin && (
+                        <>
+                          <td className="px-5 py-3 text-right text-sm font-semibold text-gray-700">
+                            {formatPrice(stockValue)}
+                          </td>
+                          <td className="px-5 py-3 text-right text-sm text-gray-600">
+                            {formatPrice(p.costPrice)}
+                          </td>
+                          <td className="px-5 py-3">
+                            {/* Progress bar tỷ trọng */}
+                            <div className="flex items-center gap-2">
+                              <div className="flex-1 bg-gray-100 rounded-full h-1.5">
+                                <div
+                                  className="bg-blue-500 h-1.5 rounded-full transition-all"
+                                  style={{ width: `${Math.min(pct, 100)}%` }}
+                                />
+                              </div>
+                              <span className="text-xs text-gray-500 w-10 text-right">{pct}%</span>
+                            </div>
+                          </td>
+                        </>
+                      )}
                     </tr>
                   );
                 })}
@@ -469,13 +485,17 @@ export default function StockReportPage({ onChangeTab, activeTab }) {
                       {totalStock.toLocaleString("vi-VN")}
                     </td>
                     <td className="px-5 py-3 text-center text-xs text-gray-500"></td>
-                    <td className="px-5 py-3 text-right text-sm font-bold text-blue-600">
-                      {formatPrice(totalValue)}
-                    </td>
-                    <td className="px-5 py-3 text-right text-sm font-semibold text-gray-600">
-                      {totalStock > 0 ? formatPrice(Math.round(totalValue / totalStock)) : "—"}
-                    </td>
-                    <td className="px-5 py-3 text-right text-xs font-bold text-gray-500">100%</td>
+                    {isAdmin && (
+                      <>
+                        <td className="px-5 py-3 text-right text-sm font-bold text-blue-600">
+                          {formatPrice(totalValue)}
+                        </td>
+                        <td className="px-5 py-3 text-right text-sm font-semibold text-gray-600">
+                          {totalStock > 0 ? formatPrice(Math.round(totalValue / totalStock)) : "—"}
+                        </td>
+                        <td className="px-5 py-3 text-right text-xs font-bold text-gray-500">100%</td>
+                      </>
+                    )}
                   </tr>
                 </tfoot>
               )}

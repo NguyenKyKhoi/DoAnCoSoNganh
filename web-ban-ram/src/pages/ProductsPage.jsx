@@ -6,6 +6,7 @@ import {
 } from "lucide-react";
 import * as XLSX from "xlsx";
 import { formatPrice } from "../utils/formatCurrency";
+import { useAuth } from "../context/AuthContext";
 import { initialProducts, PRODUCT_STATUS, PRODUCT_TYPES, PRODUCT_CATEGORIES, PRODUCT_BRANDS } from "../data/productsData";
 import { getStoredInventory, saveStoredInventory, removeProductFromStore, restoreProductToStore, restoreMultipleProductsToStore, deleteVariantFromSystem, deriveRamVariantName } from "../utils/inventorySync";
 import AddProductPage from "../components/product/AddProductPage";
@@ -44,6 +45,7 @@ const TABS = [
 ];
 
 export default function ProductsPage() {
+  const { isAdmin } = useAuth();
   const [view, setView] = useState("list"); // list | add | edit | detail | variant_detail
   const [products, setProducts] = useState(getStoredInventory);
   const [selectedProduct, setSelectedProduct] = useState(null);
@@ -122,7 +124,7 @@ export default function ProductsPage() {
           "Khối lượng (g)": p.weight || 0,
           "Giá bán lẻ (VNĐ)": p.salePrice || 0,
           "Giá niêm yết (VNĐ)": p.wholesalePrice || 0,
-          "Giá nhập (VNĐ)": p.importPrice || 0,
+          ...(isAdmin ? { "Giá nhập (VNĐ)": p.importPrice || 0 } : {}),
           "Tồn kho": p.stockQty || 0,
           "Trạng thái": statusText,
           "Ngày tạo": p.createdAt || "",
@@ -725,7 +727,7 @@ export default function ProductsPage() {
               <table className="w-full text-sm">
                 <thead className="bg-gray-50/60">
                   <tr>
-                    {ALL_COLUMNS.filter((c) => visibleColumns[c.id]).map((col) => (
+                    {ALL_COLUMNS.filter((c) => visibleColumns[c.id] && (isAdmin || c.id !== "importPrice")).map((col) => (
                       <th key={col.id} className="text-left text-xs text-gray-500 font-semibold px-5 py-3 whitespace-nowrap">
                         {col.label}
                       </th>
@@ -844,7 +846,7 @@ export default function ProductsPage() {
                               })()}
                             </td>
                           )}
-                          {visibleColumns.importPrice && (
+                          {isAdmin && visibleColumns.importPrice && (
                             <td className="px-5 py-3.5 text-sm text-gray-600">
                               {formatPrice(p.importPrice)}
                             </td>
@@ -959,6 +961,7 @@ export default function ProductsPage() {
       {view === "detail" && selectedProduct && (
         <ProductDetailModal
           product={selectedProduct}
+          isAdmin={isAdmin}
           onClose={() => { setSelectedProduct(null); setView("list"); }}
           onEdit={() => { setEditingProduct(selectedProduct); setSelectedProduct(null); setView("edit"); }}
         />
@@ -1005,7 +1008,7 @@ function FilterTag({ label, onRemove }) {
 }
 
 // ——— Detail Modal ———
-function ProductDetailModal({ product: p, onClose, onEdit }) {
+function ProductDetailModal({ product: p, isAdmin, onClose, onEdit }) {
   const st = PRODUCT_STATUS[p.status] || PRODUCT_STATUS.draft;
   return (
     <div className="fixed inset-0 z-50 bg-black/40 flex items-center justify-center p-4">
@@ -1068,7 +1071,7 @@ function ProductDetailModal({ product: p, onClose, onEdit }) {
           </div>
 
           {/* Giá */}
-          <div className="bg-gray-50 rounded-xl p-4 grid grid-cols-4 gap-3">
+          <div className={`bg-gray-50 rounded-xl p-4 grid ${isAdmin ? "grid-cols-4" : "grid-cols-3"} gap-3`}>
             <div className="text-center">
               <div className="text-xs text-gray-400 mb-1">Giá bán lẻ</div>
               <div className="text-base font-bold text-blue-600">{formatPrice(p.salePrice)}</div>
@@ -1079,10 +1082,12 @@ function ProductDetailModal({ product: p, onClose, onEdit }) {
                 {p.wholesalePrice ? formatPrice(p.wholesalePrice) : "—"}
               </div>
             </div>
-            <div className="text-center border-l border-gray-200">
-              <div className="text-xs text-gray-400 mb-1">Giá nhập</div>
-              <div className="text-sm font-semibold text-gray-700">{formatPrice(p.importPrice)}</div>
-            </div>
+            {isAdmin && (
+              <div className="text-center border-l border-gray-200">
+                <div className="text-xs text-gray-400 mb-1">Giá nhập</div>
+                <div className="text-sm font-semibold text-gray-700">{formatPrice(p.importPrice)}</div>
+              </div>
+            )}
             <div className="text-center border-l border-gray-200">
               <div className="text-xs text-gray-400 mb-1">Tồn kho</div>
               <div className={`text-base font-bold ${p.stockQty > 0 ? "text-green-600" : "text-red-500"}`}>

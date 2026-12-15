@@ -6,6 +6,7 @@ import {
 } from "lucide-react";
 import { initialProducts, PRODUCT_TYPES, PRODUCT_CATEGORIES, PRODUCT_BRANDS, PRODUCT_STATUS } from "../data/productsData";
 import { formatPrice } from "../utils/formatCurrency";
+import { useAuth } from "../context/AuthContext";
 import { getStoredInventory, saveStoredInventory, deleteVariantFromSystem, deriveRamVariantName, getDaysInStock } from "../utils/inventorySync";
 import ProductVariantDetailPage from "../components/inventory/ProductVariantDetailPage";
 import InventoryHelpModal from "../components/inventory/InventoryHelpModal";
@@ -45,6 +46,7 @@ const getTodayDateStr = () => {
 };
 
 export default function InventoryPage() {
+  const { isAdmin } = useAuth();
   const navigate = useNavigate();
 
   // Đọc danh sách tồn kho từ hệ thống đồng bộ chuẩn hóa
@@ -732,7 +734,7 @@ export default function InventoryPage() {
                           Loại sản phẩm
                         </th>
                       )}
-                      {visibleCols.importPrice && (
+                      {isAdmin && visibleCols.importPrice && (
                         <th className="text-right text-xs text-gray-600 font-semibold px-4 py-3 min-w-[110px]">
                           Giá nhập
                         </th>
@@ -863,7 +865,7 @@ export default function InventoryPage() {
                             )}
 
                             {/* Giá nhập */}
-                            {visibleCols.importPrice && (
+                            {isAdmin && visibleCols.importPrice && (
                               <td className="px-4 py-3 text-right text-sm text-gray-600">
                                 {formatPrice(row.importPrice)}
                               </td>

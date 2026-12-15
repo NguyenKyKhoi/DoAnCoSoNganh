@@ -20,6 +20,8 @@ import PromotionsPage from "./pages/PromotionsPage";
 import DashboardOverviewPage from "./pages/DashboardOverviewPage";
 import DebtTrackingPage from "./pages/DebtTrackingPage";
 import PermissionsPage from "./pages/PermissionsPage";
+import LiveChatPage from "./pages/LiveChatPage";
+import WireframePage from "./pages/WireframePage";
 
 function PlaceholderPage({ title }) {
   return (
@@ -104,6 +106,7 @@ function App() {
   return (
     <BrowserRouter>
       <Routes>
+        <Route path="/wireframe" element={<WireframePage />} />
         <Route
           path="/"
           element={
@@ -144,6 +147,7 @@ function App() {
           <Route path="tra-hang" element={<CustomerReturnsPage />} />
           <Route path="cong-no" element={<DebtTrackingPage />} />
           <Route path="khuyen-mai" element={<PromotionsPage />} />
+          <Route path="cham-soc-khach-hang" element={<LiveChatPage />} />
           <Route path="phan-quyen" element={<PermissionsPage />} />
           <Route path="cua-hang" element={<StorefrontPreviewPage />} />
         </Route>

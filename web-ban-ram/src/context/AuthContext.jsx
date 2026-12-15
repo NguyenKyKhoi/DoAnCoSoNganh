@@ -198,7 +198,7 @@ export function AuthProvider({ children }) {
       if (!user) return false;
       if (user.role === "admin") return true;
       if (user.role === "staff") {
-        if (permKey === "permissions") return false;
+        if (permKey === "permissions" || permKey === "overview") return false;
         return Array.isArray(user.permissions) && user.permissions.includes(permKey);
       }
       return false;

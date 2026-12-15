@@ -1,6 +1,7 @@
 import { Outlet } from "react-router-dom";
 import Header from "../components/Header";
 import Footer from "../components/Footer";
+import CustomerChatWidget from "../components/CustomerChatWidget";
 
 export default function MainLayout({ cartCount, searchQuery, onSearchChange }) {
   return (
@@ -14,6 +15,7 @@ export default function MainLayout({ cartCount, searchQuery, onSearchChange }) {
         <Outlet />
       </main>
       <Footer />
+      <CustomerChatWidget />
     </div>
   );
 }

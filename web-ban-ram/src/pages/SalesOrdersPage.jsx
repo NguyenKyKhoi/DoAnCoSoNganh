@@ -1,8 +1,9 @@
 import { useState, useEffect, useMemo } from "react";
 import {
   ShoppingBag, Plus, Search, Monitor, Globe, CheckCircle2,
-  Clock, TrendingUp, DollarSign, Package, Trash2, Eye
+  Clock, TrendingUp, DollarSign, Truck, Trash2, Eye
 } from "lucide-react";
+import { useAuth } from "../context/AuthContext";
 import { formatPrice } from "../utils/formatCurrency";
 import {
   ORDER_SOURCES,
@@ -23,6 +24,7 @@ const STATUS_MAP = {
 };
 
 export default function SalesOrdersPage() {
+  const { isAdmin } = useAuth();
   const [view, setView] = useState("list"); // "list" | "pos" | "create_online" | "detail"
   const [orders, setOrders] = useState(getStoredOrders);
   const [selectedOrder, setSelectedOrder] = useState(null);
@@ -64,6 +66,8 @@ export default function SalesOrdersPage() {
   // KPIs (chỉ tính doanh thu & lợi nhuận cho đơn không bị hủy)
   const activeOrders = orders.filter((o) => o.status !== "cancelled");
   const pendingCount = orders.filter((o) => o.status === "pending" || o.status === "approved" || o.status === "packed").length;
+  const shippedCount = orders.filter((o) => o.status === "shipped").length;
+  const completedCount = orders.filter((o) => o.status === "completed").length;
   const totalRevenue = activeOrders.reduce((s, o) => s + (Number(o.totalAmount) || 0), 0);
   const totalProfit = activeOrders.reduce((s, o) => s + (Number(o.profit) || 0), 0);
 
@@ -186,23 +190,47 @@ export default function SalesOrdersPage() {
             <div className="text-xs text-gray-400 mt-0.5">cần duyệt / xuất kho</div>
           </div>
 
-          <div className="bg-white rounded-xl border border-gray-200 shadow-sm p-4">
-            <div className="flex items-center justify-between text-xs text-gray-400 mb-1">
-              <span>Doanh thu bán hàng</span>
-              <DollarSign className="w-4 h-4 text-blue-600" />
-            </div>
-            <div className="text-2xl font-bold text-blue-600">{formatPrice(totalRevenue)}</div>
-            <div className="text-xs text-gray-400 mt-0.5">tổng giá trị đơn hợp lệ</div>
-          </div>
+          {isAdmin ? (
+            <>
+              <div className="bg-white rounded-xl border border-gray-200 shadow-sm p-4">
+                <div className="flex items-center justify-between text-xs text-gray-400 mb-1">
+                  <span>Doanh thu bán hàng</span>
+                  <DollarSign className="w-4 h-4 text-blue-600" />
+                </div>
+                <div className="text-2xl font-bold text-blue-600">{formatPrice(totalRevenue)}</div>
+                <div className="text-xs text-gray-400 mt-0.5">tổng giá trị đơn hợp lệ</div>
+              </div>
 
-          <div className="bg-white rounded-xl border border-gray-200 shadow-sm p-4">
-            <div className="flex items-center justify-between text-xs text-gray-400 mb-1">
-              <span>Lợi nhuận gộp ước tính</span>
-              <TrendingUp className="w-4 h-4 text-green-600" />
-            </div>
-            <div className="text-2xl font-bold text-green-600">{formatPrice(totalProfit)}</div>
-            <div className="text-xs text-gray-400 mt-0.5">doanh thu trừ giá vốn</div>
-          </div>
+              <div className="bg-white rounded-xl border border-gray-200 shadow-sm p-4">
+                <div className="flex items-center justify-between text-xs text-gray-400 mb-1">
+                  <span>Lợi nhuận gộp ước tính</span>
+                  <TrendingUp className="w-4 h-4 text-green-600" />
+                </div>
+                <div className="text-2xl font-bold text-green-600">{formatPrice(totalProfit)}</div>
+                <div className="text-xs text-gray-400 mt-0.5">doanh thu trừ giá vốn</div>
+              </div>
+            </>
+          ) : (
+            <>
+              <div className="bg-white rounded-xl border border-gray-200 shadow-sm p-4">
+                <div className="flex items-center justify-between text-xs text-gray-400 mb-1">
+                  <span>Đơn đang giao</span>
+                  <Truck className="w-4 h-4 text-purple-600" />
+                </div>
+                <div className="text-2xl font-bold text-purple-600">{shippedCount}</div>
+                <div className="text-xs text-gray-400 mt-0.5">đang vận chuyển tới khách</div>
+              </div>
+
+              <div className="bg-white rounded-xl border border-gray-200 shadow-sm p-4">
+                <div className="flex items-center justify-between text-xs text-gray-400 mb-1">
+                  <span>Đơn hoàn thành</span>
+                  <CheckCircle2 className="w-4 h-4 text-green-600" />
+                </div>
+                <div className="text-2xl font-bold text-green-600">{completedCount}</div>
+                <div className="text-xs text-gray-400 mt-0.5">đã giao thành công</div>
+              </div>
+            </>
+          )}
         </div>
 
         {/* Filter Bar */}
@@ -337,14 +365,16 @@ export default function SalesOrdersPage() {
                             >
                               <Eye className="w-4 h-4" />
                             </button>
-                            <button
-                              type="button"
-                              onClick={(e) => handleDeleteOrder(e, o.id)}
-                              className="text-gray-400 hover:text-red-500 cursor-pointer"
-                              title="Xóa"
-                            >
-                              <Trash2 className="w-4 h-4" />
-                            </button>
+                            {isAdmin && (
+                              <button
+                                type="button"
+                                onClick={(e) => handleDeleteOrder(e, o.id)}
+                                className="text-gray-400 hover:text-red-500 cursor-pointer"
+                                title="Xóa"
+                              >
+                                <Trash2 className="w-4 h-4" />
+                              </button>
+                            )}
                           </div>
                         </td>
                       </tr>

@@ -25,7 +25,6 @@ export const ACCOUNT_ROLES = {
 };
 
 export const STAFF_PERMISSIONS = [
-  { key: "overview", label: "Tổng quan", path: "/admin/tong-quan" },
   { key: "purchase", label: "Nhập hàng", path: "/admin/nhap-hang" },
   { key: "products", label: "Danh sách sản phẩm", path: "/admin/san-pham" },
   { key: "inventory", label: "Quản lý kho", path: "/admin/kho" },
@@ -35,6 +34,7 @@ export const STAFF_PERMISSIONS = [
   { key: "returns", label: "Khách trả hàng", path: "/admin/tra-hang" },
   { key: "debt", label: "Theo dõi công nợ", path: "/admin/cong-no" },
   { key: "promotions", label: "Khuyến mãi & Xả hàng", path: "/admin/khuyen-mai" },
+  { key: "live_chat", label: "Live Chat", path: "/admin/cham-soc-khach-hang" },
 ];
 
 export const CUSTOMER_PERMISSIONS = [
@@ -44,7 +44,7 @@ export const CUSTOMER_PERMISSIONS = [
   { key: "return_request", label: "Gửi yêu cầu trả hàng" },
 ];
 
-export const DEFAULT_STAFF_PERMISSIONS = ["overview", "products", "sales", "inventory"];
+export const DEFAULT_STAFF_PERMISSIONS = ["products", "sales", "inventory", "live_chat"];
 export const DEFAULT_CUSTOMER_PERMISSIONS = CUSTOMER_PERMISSIONS.map((p) => p.key);
 
 export const DEFAULT_ACCOUNTS = [
@@ -73,7 +73,7 @@ export const DEFAULT_ACCOUNTS = [
     avatar: "MT",
     status: "active",
     department: "Nhân viên bán hàng",
-    permissions: ["overview", "products", "sales", "returns", "promotions"],
+    permissions: ["products", "sales", "returns", "promotions", "live_chat"],
     createdAt: "2026-02-10",
   },
   {
@@ -87,7 +87,7 @@ export const DEFAULT_ACCOUNTS = [
     avatar: "LH",
     status: "active",
     department: "Nhân viên kho",
-    permissions: ["overview", "purchase", "products", "inventory", "stock_check", "stock_report"],
+    permissions: ["purchase", "products", "inventory", "stock_check", "stock_report"],
     createdAt: "2026-02-15",
   },
   {
@@ -143,7 +143,33 @@ export function getStoredAccounts() {
       localStorage.setItem(ACCOUNTS_STORAGE_KEY, JSON.stringify(DEFAULT_ACCOUNTS));
       return DEFAULT_ACCOUNTS;
     }
-    return parsed;
+    // Bổ sung quyền live_chat cho admin/nhanvien1 và gỡ quyền overview khỏi nhân viên (chỉ Admin được xem Tổng quan)
+    let migrated = false;
+    const upgraded = parsed.map((acc) => {
+      if (acc.role === "admin" && Array.isArray(acc.permissions) && !acc.permissions.includes("live_chat")) {
+        migrated = true;
+        return { ...acc, permissions: [...acc.permissions, "live_chat"] };
+      }
+      if (acc.role === "staff" && Array.isArray(acc.permissions)) {
+        let nextPerms = acc.permissions;
+        if (nextPerms.includes("overview")) {
+          nextPerms = nextPerms.filter((p) => p !== "overview");
+          migrated = true;
+        }
+        if (acc.username === "nhanvien1" && !nextPerms.includes("live_chat")) {
+          nextPerms = [...nextPerms, "live_chat"];
+          migrated = true;
+        }
+        if (nextPerms !== acc.permissions) {
+          return { ...acc, permissions: nextPerms };
+        }
+      }
+      return acc;
+    });
+    if (migrated) {
+      localStorage.setItem(ACCOUNTS_STORAGE_KEY, JSON.stringify(upgraded));
+    }
+    return upgraded;
   } catch (e) {
     return DEFAULT_ACCOUNTS;
   }
@@ -154,4 +180,15 @@ export function saveStoredAccounts(accounts) {
     localStorage.setItem(ACCOUNTS_STORAGE_KEY, JSON.stringify(accounts));
     window.dispatchEvent(new Event("accounts_updated"));
   } catch (e) {}
+}
+
+export function getDefaultAdminPath(user) {
+  if (!user) return "/";
+  if (user.role === "admin") return "/admin/tong-quan";
+  if (user.role === "staff") {
+    const perms = Array.isArray(user.permissions) ? user.permissions : [];
+    const firstAllowed = STAFF_PERMISSIONS.find((p) => perms.includes(p.key));
+    return firstAllowed ? firstAllowed.path : "/admin/cua-hang";
+  }
+  return "/";
 }

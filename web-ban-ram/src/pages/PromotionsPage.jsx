@@ -4,6 +4,7 @@ import {
   Power, X, CheckCircle2, AlertTriangle, Gift, Percent
 } from "lucide-react";
 import { formatPrice } from "../utils/formatCurrency";
+import { useAuth } from "../context/AuthContext";
 import { getStoredInventory } from "../utils/inventorySync";
 import { ORDER_SOURCES, formatDateTimeNow } from "../utils/salesSync";
 import {
@@ -27,6 +28,7 @@ const getTodayStr = () => {
 };
 
 export default function PromotionsPage() {
+  const { isAdmin } = useAuth();
   const [view, setView] = useState("list"); // "list" | "create"
   const [promotions, setPromotions] = useState(getStoredPromotions);
   const [inventory, setInventory] = useState(getStoredInventory);
@@ -872,28 +874,34 @@ export default function PromotionsPage() {
       <div className="bg-white border-b border-gray-200 px-6 py-4">
         <div className="max-w-7xl mx-auto flex items-center justify-between flex-wrap gap-3">
           <h1 className="text-xl font-bold text-gray-800">Khuyến mãi &amp; Xả hàng</h1>
-          <div className="flex items-center gap-2.5">
-            <button
-              type="button"
-              onClick={() => {
-                resetForm("discount", true);
-                setView("create");
-              }}
-              className="px-4 py-2 bg-amber-500 hover:bg-amber-600 text-white text-sm font-semibold rounded-lg shadow-sm flex items-center gap-1.5 cursor-pointer"
-            >
-              <Flame className="w-4 h-4" /> Tạo Flash Sale Xả Kho
-            </button>
-            <button
-              type="button"
-              onClick={() => {
-                setModalPromoType("");
-                setShowTypeModal(true);
-              }}
-              className="px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white text-sm font-semibold rounded-lg shadow-sm flex items-center gap-1.5 cursor-pointer"
-            >
-              <Plus className="w-4 h-4" /> Tạo khuyến mãi
-            </button>
-          </div>
+          {isAdmin ? (
+            <div className="flex items-center gap-2.5">
+              <button
+                type="button"
+                onClick={() => {
+                  resetForm("discount", true);
+                  setView("create");
+                }}
+                className="px-4 py-2 bg-amber-500 hover:bg-amber-600 text-white text-sm font-semibold rounded-lg shadow-sm flex items-center gap-1.5 cursor-pointer"
+              >
+                <Flame className="w-4 h-4" /> Tạo Flash Sale Xả Kho
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setModalPromoType("");
+                  setShowTypeModal(true);
+                }}
+                className="px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white text-sm font-semibold rounded-lg shadow-sm flex items-center gap-1.5 cursor-pointer"
+              >
+                <Plus className="w-4 h-4" /> Tạo khuyến mãi
+              </button>
+            </div>
+          ) : (
+            <span className="text-xs font-medium px-3 py-1.5 rounded-lg bg-gray-100 text-gray-600 border border-gray-200">
+              Chế độ xem (Chỉ Admin được tạo / sửa khuyến mãi)
+            </span>
+          )}
         </div>
       </div>
 
@@ -934,13 +942,13 @@ export default function PromotionsPage() {
                   <th className="text-center px-5 py-3">Mức ưu đãi</th>
                   <th className="text-center px-5 py-3">Đã dùng</th>
                   <th className="text-center px-5 py-3">Trạng thái</th>
-                  <th className="text-center px-5 py-3 w-28">Thao tác</th>
+                  {isAdmin && <th className="text-center px-5 py-3 w-28">Thao tác</th>}
                 </tr>
               </thead>
               <tbody className="divide-y divide-gray-100">
                 {filteredPromotions.length === 0 ? (
                   <tr>
-                    <td colSpan={7} className="py-14 text-center text-gray-400">
+                    <td colSpan={isAdmin ? 7 : 6} className="py-14 text-center text-gray-400">
                       <Tag className="w-10 h-10 mx-auto mb-2 text-gray-300" />
                       Chưa có chương trình khuyến mãi nào
                     </td>
@@ -957,8 +965,8 @@ export default function PromotionsPage() {
                     return (
                       <tr
                         key={p.id}
-                        onClick={() => handleEditPromotion(p)}
-                        className="hover:bg-blue-50/30 cursor-pointer transition"
+                        onClick={() => { if (isAdmin) handleEditPromotion(p); }}
+                        className={`hover:bg-blue-50/30 transition ${isAdmin ? "cursor-pointer" : ""}`}
                       >
                         <td className="px-5 py-3.5 font-mono font-bold text-blue-600">{p.code}</td>
                         <td className="px-5 py-3.5">
@@ -975,41 +983,43 @@ export default function PromotionsPage() {
                             {st.label}
                           </span>
                         </td>
-                        <td className="px-5 py-3.5 text-center">
-                          <div className="flex items-center justify-center gap-2">
-                            <button
-                              type="button"
-                              onClick={(e) => handleToggleStatus(e, p)}
-                              className={`cursor-pointer ${
-                                p.status === "active"
-                                  ? "text-emerald-600 hover:text-amber-600"
-                                  : "text-gray-400 hover:text-emerald-600"
-                              }`}
-                              title={p.status === "active" ? "Ngưng áp dụng" : "Kích hoạt"}
-                            >
-                              <Power className="w-4 h-4" />
-                            </button>
-                            <button
-                              type="button"
-                              onClick={(e) => {
-                                e.stopPropagation();
-                                handleEditPromotion(p);
-                              }}
-                              className="text-gray-400 hover:text-blue-600 cursor-pointer"
-                              title="Chỉnh sửa"
-                            >
-                              <Edit3 className="w-4 h-4" />
-                            </button>
-                            <button
-                              type="button"
-                              onClick={(e) => handleDeletePromo(e, p.id)}
-                              className="text-gray-400 hover:text-red-500 cursor-pointer"
-                              title="Xóa"
-                            >
-                              <Trash2 className="w-4 h-4" />
-                            </button>
-                          </div>
-                        </td>
+                        {isAdmin && (
+                          <td className="px-5 py-3.5 text-center">
+                            <div className="flex items-center justify-center gap-2">
+                              <button
+                                type="button"
+                                onClick={(e) => handleToggleStatus(e, p)}
+                                className={`cursor-pointer ${
+                                  p.status === "active"
+                                    ? "text-emerald-600 hover:text-amber-600"
+                                    : "text-gray-400 hover:text-emerald-600"
+                                }`}
+                                title={p.status === "active" ? "Ngưng áp dụng" : "Kích hoạt"}
+                              >
+                                <Power className="w-4 h-4" />
+                              </button>
+                              <button
+                                type="button"
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  handleEditPromotion(p);
+                                }}
+                                className="text-gray-400 hover:text-blue-600 cursor-pointer"
+                                title="Chỉnh sửa"
+                              >
+                                <Edit3 className="w-4 h-4" />
+                              </button>
+                              <button
+                                type="button"
+                                onClick={(e) => handleDeletePromo(e, p.id)}
+                                className="text-gray-400 hover:text-red-500 cursor-pointer"
+                                title="Xóa"
+                              >
+                                <Trash2 className="w-4 h-4" />
+                              </button>
+                            </div>
+                          </td>
+                        )}
                       </tr>
                     );
                   })
